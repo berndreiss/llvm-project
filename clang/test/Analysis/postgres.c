@@ -506,3 +506,87 @@ void free_ecpg_check(void){
   usePGresult(res); // expected-warning{{Attempt to use potentially released memory: res}}
 }
 
+
+// Functions freeing several parameters: every listed position is tracked,
+// not only the first one.
+typedef unsigned int Oid;
+void updateAclDependencies(Oid classId, Oid objectId, int objsubId,
+                           Oid ownerId, int noldmembers, Oid *oldmembers,
+                           int nnewmembers, Oid *newmembers);
+void useOids(Oid *oids);
+
+void update_acl_second_position(void){
+  Oid *oldmembers = palloc(sizeof(Oid));
+  Oid *newmembers = palloc(sizeof(Oid));
+  updateAclDependencies(0, 0, 0, 0, 1, oldmembers, 1, newmembers); // expected-note{{Freeing function: updateAclDependencies (newmembers)}}
+  useOids(newmembers); // expected-warning{{Attempt to use released memory: newmembers}}
+}
+
+Bitmapset *bms_join(Bitmapset *a, Bitmapset *b);
+
+void bms_join_second_position(void){
+  Bitmapset *a = palloc(sizeof(Bitmapset));
+  Bitmapset *b = palloc(sizeof(Bitmapset));
+  a = bms_join(a, b); // expected-note{{The return value should probably be reassigned (b)}}
+  use_bms(b); // expected-warning{{Attempt to use potentially released memory: b}}
+}
+
+// add_path never frees an IndexPath.
+typedef struct IndexPath {
+  Path path;
+} IndexPath;
+void add_path(RelOptInfo *parent_rel, Path *new_path);
+
+void add_path_index_path(void){
+  RelOptInfo *rel = palloc(sizeof(RelOptInfo));
+  IndexPath *ipath = palloc(sizeof(IndexPath));
+  add_path(rel, (Path *) ipath);
+  use_path((Path *) ipath); // no-warning
+}
+
+void add_path_other_path(void){
+  RelOptInfo *rel = palloc(sizeof(RelOptInfo));
+  Path *path = palloc(sizeof(Path));
+  add_path(rel, path); // expected-note{{Freeing function: add_path (path)}}
+  use_path(path); // expected-warning{{Attempt to use potentially released memory: path}}
+}
+
+// brin_copy_tuple with values unknown to the analyzer must not crash.
+void brin_copy_tuple_symbolic_destsz(Size len, Size *destsz){
+  BrinTuple *tuple = palloc(sizeof(BrinTuple));
+  BrinTuple *dest = palloc(sizeof(BrinTuple));
+  brin_copy_tuple(tuple, len, dest, destsz); // expected-note{{The return value should probably be reassigned (dest)}}
+  useBrinTuple(dest); // expected-warning{{Attempt to use potentially released memory: dest}}
+}
+
+void brin_copy_tuple_symbolic_len(Size len){
+  BrinTuple *tuple = palloc(sizeof(BrinTuple));
+  BrinTuple *dest = palloc(sizeof(BrinTuple));
+  Size destsz = 5;
+  brin_copy_tuple(tuple, len, dest, &destsz); // expected-note{{The return value should probably be reassigned (dest)}}
+  useBrinTuple(dest); // expected-warning{{Attempt to use potentially released memory: dest}}
+}
+
+// Freeing a field embedded in a struct does not free the enclosing struct.
+typedef struct {} TBMIterator;
+typedef struct {
+  int flags;
+  TBMIterator iterator;
+} ScanDesc;
+void useScanDesc(ScanDesc *scan);
+
+void free_embedded_field(void){
+  ScanDesc *scan = palloc(sizeof(ScanDesc));
+  pfree(&scan->iterator);
+  useScanDesc(scan); // no-warning
+  scan->flags = 1; // no-warning
+}
+
+// Only the first use after a free is reported on a path.
+void report_first_use_only(void){
+  int *p = palloc(12);
+  pfree(p); // expected-note{{Freeing function: pfree (p)}}
+  myfoo(p); // expected-warning{{Attempt to use released memory: p}}
+  myfoo(p); // no-warning
+  pfree(p); // no-warning
+}
