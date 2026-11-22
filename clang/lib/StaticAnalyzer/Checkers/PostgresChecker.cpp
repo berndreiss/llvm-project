@@ -37,7 +37,10 @@
 #include "clang/StaticAnalyzer/Frontend/CheckerRegistry.h"
 #include "clang/StaticAnalyzer/Core/PathSensitive/CallEvent.h"
 #include "clang/StaticAnalyzer/Core/PathSensitive/CheckerContext.h"
+#include <clang/Basic/LLVM.h>
 #include <llvm/Support/raw_ostream.h>
+#include <string>
+#include <libpq-fe.h>
 
 using namespace clang;
 using namespace ento;
@@ -48,6 +51,7 @@ enum Category {Strict, Dependent, Arbitrary};
 enum Tristate {True, False, Undefined};
 
 namespace{
+
 class PostgresChecker :
     public Checker<check::PreCall, check::Location, check::PreStmt<ReturnStmt>> {
   mutable std::unique_ptr<BugType> BT_Free_Strict;
@@ -139,202 +143,11 @@ public:
 // This map defines standard C memory management functions. We look out for them
 // to not get in the way of the MallocChecker.
 llvm::StringMap<int> CMemoryMap{
- {{"free"}, {0}},
- {{"realloc"}, {0}}, 
 };
 
 // Map representing strict functions: the function names are mapped to the index 
 // of the parameter being freed.
 llvm::StringMap<unsigned int> StrictMap{
-  // C function
-  {{"free"}, {0}},
-  // PostgreSQL-specific functions
-  {{"arabic_UTF_8_close_env"}, {0}},
-  {{"armenian_UTF_8_close_env"}, {0}},
-  {{"array_free_iterator"}, {0}},
-  {{"basque_ISO_8859_1_close_env"}, {0}},
-  {{"basque_UTF_8_close_env"}, {0}},
-  {{"binaryheap_free"}, {0}},
-  {{"BipartiteMatchFree"}, {0}},
-  {{"BlockRefTableFreeEntry"}, {0}},
-  {{"bloom_free"}, {0}},
-  {{"bms_free"}, {0}},
-  {{"brin_free_tuple"}, {0}},
-  {{"brinRevmapTerminate"}, {0}},
-  {{"BufFileClose"}, {0}},
-  {{"BumpDelete"}, {0}},
-  {{"catalan_ISO_8859_1_close_env"}, {0}},
-  {{"catalan_UTF_8_close_env"}, {0}},
-  {{"CatalogCloseIndexes"}, {0}},
-  {{"closedir"}, {0}},
-  {{"close_tsvector_parser"}, {0}},
-  {{"conditional_stack_destroy"}, {0}},
-  {{"core_yyfree"}, {0}},
-  {{"danish_ISO_8859_1_close_env"}, {0}},
-  {{"danish_UTF_8_close_env"}, {0}},
-  {{"DeCloneArchive"}, {0}},
-  {{"DestroyBlockRefTableReader"}, {0}},
-  {{"DestroyBlockRefTableWriter"}, {0}},
-  {{"DestroyParallelContext"}, {0}},
-  {{"destroyPQExpBuffer"}, {0}},
-  {{"destroyStringInfo"}, {0}},
-  {{"DestroyTupleQueueReader"}, {0}},
-  {{"disconnectDatabase"}, {0}},
-  {{"dsa_detach"}, {0}},
-  {{"dshash_destroy"}, {0}},
-  {{"dshash_detach"}, {0}},
-  {{"dsm_detach"}, {0}},
-  {{"dutch_ISO_8859_1_close_env"}, {0}},
-  {{"dutch_UTF_8_close_env"}, {0}},
-  {{"ecpg_do_epilogue"}, {0}},
-  {{"ecpg_free"}, {0}},
-  {{"ECPGfree_type"}, {0}},
-  {{"EndCompressFileHandle"}, {0}},
-  {{"EndCompressor"}, {1}},
-  {{"EndCopyFrom"}, {0}},
-  {{"EndCopyTo"}, {0}},
-  {{"end_tup_output"}, {0}},
-  {{"english_ISO_8859_1_close_env"}, {0}},
-  {{"english_UTF_8_close_env"}, {0}},
-  {{"ExecDropSingleTupleTableSlot"}, {0}},
-  {{"ExecHashTableDestroy"}, {0}},
-  {{"ExecParallelCleanup"}, {0}},
-  {{"finnish_ISO_8859_1_close_env"}, {0}},
-  {{"finnish_UTF_8_close_env"}, {0}},
-  {{"FreeAccessStrategy"}, {0}},
-  {{"free_attrmap"}, {0}},
-  {{"FreeBulkInsertState"}, {0}},
-  {{"free_chromo"}, {1}},
-  {{"free_city_table"}, {1}},
-  {{"free_conversion_map"}, {0}},
-  {{"free_edge_table"}, {1}},
-  {{"FreeErrorData"}, {0}},
-  {{"FreeExprContext"}, {0}},
-  {{"FreeFakeRelcacheEntry"}, {0}},
-  {{"freeGinBtreeStack"}, {0}},
-  {{"free_object_addresses"}, {0}},
-  {{"free_parsestate"}, {0}},
-  {{"free_pool"}, {1}},
-  {{"FreeQueryDesc"}, {0}},
-  {{"FreeSubscription"}, {0}},
-  {{"FreeTriggerDesc"}, {0}},
-  {{"FreeTupleDesc"}, {0}},
-  {{"FreeWaitEventSet"}, {0}},
-  {{"FreeWaitEventSetAfterFork"}, {0}},
-  {{"french_ISO_8859_1_close_env"}, {0}},
-  {{"french_UTF_8_close_env"}, {0}},
-  {{"GenerationDelete"}, {0}},
-  {{"GenericXLogAbort"}, {0}},
-  {{"GenericXLogFinish"}, {0}},
-  {{"german_ISO_8859_1_close_env"}, {0}},
-  {{"german_UTF_8_close_env"}, {0}},
-  {{"ginInsertValue"}, {1}},
-  {{"greek_UTF_8_close_env"}, {0}},
-  {{"guc_free"}, {0}},
-  {{"heap_free_minimal_tuple"}, {0}},
-  {{"heap_freetuple"}, {0}},
-  {{"hindi_UTF_8_close_env"}, {0}},
-  {{"_h_spooldestroy"}, {0}},
-  {{"hungarian_ISO_8859_2_close_env"}, {0}},
-  {{"hungarian_UTF_8_close_env"}, {0}},
-  {{"index_endscan"}, {0}},
-  {{"IndexScanEnd"}, {0}},
-  {{"indonesian_ISO_8859_1_close_env"}, {0}},
-  {{"indonesian_UTF_8_close_env"}, {0}},
-  {{"inv_close"}, {0}},
-  {{"irish_ISO_8859_1_close_env"}, {0}},
-  {{"irish_UTF_8_close_env"}, {0}},
-  {{"italian_ISO_8859_1_close_env"}, {0}},
-  {{"italian_UTF_8_close_env"}, {0}},
-  {{"jit_release_context"}, {0}},
-  {{"json_parse_manifest_incremental_shutdown"}, {0}},
-  {{"jsonpath_yyfree"}, {0}},
-  {{"list_free"}, {0}},
-  {{"list_free_deep"}, {0}},
-  {{"lithuanian_UTF_8_close_env"}, {0}},
-  {{"LogicalTapeClose"}, {0}},
-  {{"LogicalTapeSetClose"}, {0}},
-  {{"mbuf_free"}, {0}},
-  {{"nepali_UTF_8_close_env"}, {0}},
-  {{"norwegian_ISO_8859_1_close_env"}, {0}},
-  {{"norwegian_UTF_8_close_env"}, {0}},
-  {{"output_deallocate_prepare_statement"}, {0}},
-  {{"output_prepare_statement"}, {0}},
-  {{"output_simple_statement"}, {0}},
-  {{"output_statement"}, {0}},
-  {{"PageRestoreTempPage"}, {0}},
-  {{"pairingheap_free"}, {0}},
-  {{"parallel_vacuum_end"}, {0}},
-  {{"pfree"}, {0}},
-  {{"pgfnames_cleanup"}, {0}},
-  {{"pg_free"}, {0}},
-  {{"pgp_cfb_free"}, {0}},
-  {{"pgp_free"}, {0}},
-  {{"pgp_key_free"}, {0}},
-  {{"pgp_mpi_free"}, {0}},
-  {{"PGTYPESchar_free"}, {0}},
-  {{"PGTYPESdate_free"}, {0}},
-  {{"PGTYPESdecimal_free"}, {0}},
-  {{"PGTYPESinterval_free"}, {0}},
-  {{"PGTYPESnumeric_free"}, {0}},
-  {{"pg_tzenumerate_end"}, {0}},
-  {{"pg_xml_done"}, {0}},
-  {{"PortalDrop"}, {0}},
-  {{"porter_ISO_8859_1_close_env"}, {0}},
-  {{"porter_UTF_8_close_env"}, {0}},
-  {{"portuguese_ISO_8859_1_close_env"}, {0}},
-  {{"portuguese_UTF_8_close_env"}, {0}},
-  {{"PQconninfoFree"}, {0}},
-  {{"PQfinish"}, {0}},
-  {{"PQfreeCancel"}, {0}},
-  {{"PQfreemem"}, {0}},
-  {{"PQfreeNotify"}, {0}},
-  {{"psql_scan_destroy"}, {0}},
-  {{"pullf_free"}, {0}},
-  {{"pushf_free"}, {0}},
-  {{"pushf_free_all"}, {0}},
-  {{"QTNFree"}, {0}},
-  {{"read_stream_end"}, {0}},
-  {{"ReorderBufferReturnChange"}, {1}},
-  {{"ReorderBufferReturnRelids"}, {1}},
-  {{"ReorderBufferReturnTupleBuf"}, {0}},
-  {{"ResourceOwnerDelete"}, {0}},
-  {{"restorePsetInfo"}, {1}},
-  {{"romanian_ISO_8859_2_close_env"}, {0}},
-  {{"romanian_UTF_8_close_env"}, {0}},
-  {{"russian_KOI8_R_close_env"}, {0}},
-  {{"russian_UTF_8_close_env"}, {0}},
-  {{"serbian_UTF_8_close_env"}, {0}},
-  {{"shm_mq_detach"}, {0}},
-  {{"SlabDelete"}, {0}},
-  {{"SN_close_env"}, {0}},
-  {{"spanish_ISO_8859_1_close_env"}, {0}},
-  {{"spanish_UTF_8_close_env"}, {0}},
-  {{"SPI_cursor_close"}, {0}},
-  {{"SPI_freetuple"}, {0}},
-  {{"SPI_pfree"}, {0}},
-  {{"swedish_ISO_8859_1_close_env"}, {0}},
-  {{"swedish_UTF_8_close_env"}, {0}},
-  {{"systable_endscan"}, {0}},
-  {{"systable_endscan_ordered"}, {0}},
-  {{"tamil_UTF_8_close_env"}, {0}},
-  {{"tbm_end_iterate"}, {0}},
-  {{"tbm_end_shared_iterate"}, {0}},
-  {{"tbm_free"}, {0}},
-  {{"TidStoreDestroy"}, {0}},
-  {{"TidStoreDetach"}, {0}},
-  {{"TidStoreEndIterate"}, {0}},
-  {{"toast_close_indexes"}, {0}},
-  {{"tuplestore_end"}, {0}},
-  {{"turkish_UTF_8_close_env"}, {0}},
-  {{"updateAclDependencies"}, {5}},
-  {{"updateAclDependencies"}, {7}},
-  {{"updateInitAclDependencies"}, {4}},
-  {{"updateInitAclDependencies"}, {6}},
-  {{"vac_close_indexes"}, {1}},
-  {{"XLogPrefetcherFree"}, {0}},
-  {{"XLogReaderFree"}, {0}},
-  {{"yiddish_UTF_8_close_env"}, {0}},
 };
 
 // DEFINE HELPER STRUCTURES AND FUNCTIONS FOR THE DEPENDENT MAP
@@ -440,257 +253,21 @@ void printSVal(const SVal &sval) {
 // at the source code of the functions at https://github.com/postgres/postgres or
 // https://doxygen.postgresql.org/.
 llvm::StringMap<DependencyInfo> DependentMap{
-  // 'b == NULL'
-  {"bms_int_members", DependencyInfo(0, true, [](CallEvent &Call, 
-                                                 CheckerContext &C){
-    if (Call.getNumArgs() < 2) return Undefined;
-    SVal val = Call.getArgSVal(1);
-    if (val.isUnknownOrUndef()) return Undefined;
-    if (val.isZeroConstant()) return True;
-    return False;
-  })},
-  // 'b == NULL'
-  {"bms_replace_members", DependencyInfo(0, true, [](CallEvent &Call, 
-                                                     CheckerContext &C){
-    if (Call.getNumArgs() < 2) return Undefined;
-    SVal val = Call.getArgSVal(1);
-    if (val.isUnknownOrUndef()) return Undefined;
-    if (val.isZeroConstant()) return True;
-    return False;
-  })},
-  // 'mode != 0'
-  {"dump_variables", DependencyInfo(0, false, [](CallEvent &Call, 
-                                                 CheckerContext &C){
-    if (Call.getNumArgs() < 2) return Undefined;
-    SVal mode = Call.getArgSVal(1);
-    if (mode.isUnknownOrUndef())
-      return Undefined;
-    return checkConcreteInt(mode, [](const llvm::APSInt &a){return a != 0;});
-  })},
-  // 'shouldFree != 0'
-  // never return True -> we can only tell, that the parameter is NOT freed
-  // -> if we wanted to check this condition we would have to simulate the tuple
-  // creation to check the tuple type, which is possible but not implemented yet
-  {"ExecForceStoreMinimalTuple", DependencyInfo(0, false, [](CallEvent &Call, 
-                                                             CheckerContext &C){
-    if (Call.getNumArgs() < 3) return Undefined;
-    SVal shouldFree = Call.getArgSVal(2);
-    if (shouldFree.isUnknownOrUndef()) return Undefined;
-    Tristate notFreeing = checkConcreteInt(shouldFree, [](const llvm::APSInt &a){
-                                                                return a == 0;});
-    if (notFreeing == True) return False;
-    return Undefined;
-  })},
-  // 'shouldFree != 0'
-  // never return True -> see note in last entry
-  {"ExecForceStoreHeapTuple", DependencyInfo(0, false, [](CallEvent &Call, 
-                                                          CheckerContext &C){
-    if (Call.getNumArgs() < 3) return Undefined;
-    SVal shouldFree = Call.getArgSVal(2);
-    if (shouldFree.isUnknownOrUndef()) return Undefined;
-    Tristate notFreeing = checkConcreteInt(shouldFree, [](const llvm::APSInt &a)
-                                                                {return a == 0;});
-    if (notFreeing == True) return False;
-    return Undefined;
-  })},
-  // 'shouldFree != 0'
-  {"ExecResetTupleTable", DependencyInfo(0, false, [](CallEvent &Call, 
-                                                      CheckerContext &C){
-    if (Call.getNumArgs() < 2) return Undefined;
-    SVal shouldFree = Call.getArgSVal(1);
-    if (shouldFree.isUnknownOrUndef()) return Undefined;
-    return checkConcreteInt(shouldFree, [](const llvm::APSInt &a){return a != 0;});
-  })},
-  // 'flags[0] != 0'
-  {"freeJsonLexContext", DependencyInfo(0, false, [](CallEvent &Call, 
-                                                     CheckerContext &C){
-    if (Call.getNumArgs() < 1) return Undefined;
-    SVal lexContext = Call.getArgSVal(0);
-    if (lexContext.isUnknownOrUndef()) return Undefined;
-    SVal flags = getFieldSVal(C, lexContext, "flags");
-    if (flags.isUnknownOrUndef()) return Undefined;
-    return checkConcreteInt(flags, [](const llvm::APSInt &a){return a[0];});
-  })},
-  // 'clear != 0'
-  {"pgfdw_report_error", DependencyInfo(1, false, [](CallEvent &Call, 
-                                                     CheckerContext &C){
-    if (Call.getNumArgs() < 4) return Undefined;
-    SVal clear = Call.getArgSVal(3);
-    if (clear.isUnknownOrUndef()) return Undefined;
-    return checkConcreteInt(clear, [](const llvm::APSInt &a){return a != 0;});
-  })},
-  // '(const PGresult *) res != &OOM_result'
-  {"PQclear", DependencyInfo(0, false, [](CallEvent &Call, CheckerContext &C){
-    if (Call.getNumArgs() != 1) return Undefined;
-    SVal res = Call.getArgSVal(0);
-    if (res.isUnknownOrUndef()) return Undefined;
-    ProgramStateRef State = C.getState();
-    if (auto Loc = res.getAs<loc::MemRegionVal>()) {
-        const MemRegion *Region = Loc->getRegion();
-        // check if this is the OOM_result global variable
-        if (auto *VR = dyn_cast<VarRegion>(Region)) 
-            if (VR->getDecl()->getName() == "OOM_result") 
-                return False;
-        if (Region->getKindStr() == "SymbolicRegion")// actual value is not known
-          return Undefined;
-        return True; // we are confident we freed something
-    }
-    return Undefined; // we don't know what we are dealing with
-  })},
-  // '*destsz == 0 || lex > *destsz'
-  // We never return True since the function is reallocating!
-  {"brin_copy_tuple", DependencyInfo(2, false, [](CallEvent &Call,
-                                                  CheckerContext &C){
-    if (Call.getNumArgs() < 4) return Undefined;
-    // get the pointer to destsz
-    SVal destszValPtr = Call.getArgSVal(3);
-                                      ProgramStateRef State = C.getState();
-    // dereference the pointer
-    SVal destszVal = State->getSVal(destszValPtr.castAs<Loc>(), 
-                                   C.getASTContext().getSizeType());
-    if (destszVal.isUnknownOrUndef()) return Undefined;
-
-    // check *destsz == 0
-    auto checkDestszResult = checkConcreteInt(
-                       destszVal, [](const llvm::APSInt &a){return a == 0;});
-
-    if (checkDestszResult == True || checkDestszResult == Undefined) 
-      return Undefined;
-
-    // get len
-    SVal lenVal = Call.getArgSVal(1);
-    if (lenVal.isUnknownOrUndef()) return Undefined;
-
-    // extract concrete integers and compare them
-    std::optional<nonloc::ConcreteInt> lenConcrete = lenVal.getAs<nonloc::ConcreteInt>();
-    std::optional<nonloc::ConcreteInt> destszConcrete = destszVal.getAs<nonloc::ConcreteInt>();
-    const llvm::APSInt &lenAPS = lenConcrete->getValue();
-    const llvm::APSInt &destszAPS = destszConcrete->getValue();
-    int cmpResult = lenAPS.compareValues(lenAPS, destszAPS);
-
-    // len > *destsz
-    if (cmpResult > 0)
-      return Undefined;
-    // no reallocation detected
-    return False;
-  })},
-  // WE IGNORE THE REST FOR NOW: the checker will not actually see the values, 
-  // associated with the relevant fields, since they involve counting of 
-  // characteristics like 'size' that is handled internally. We would have
-  // to simulate this behavior, which is possible but not implemented yet.
-  // As is the inclusion of these functions leads to false positives.
-  // 'tdrefcount == 1'
-  {"DecrTupleDescRefCount", DependencyInfo(0, false, [](CallEvent &Call, 
-                                                        CheckerContext &C){
-    return False;
-  })},
-  // 'pstate->numWorkers == 1'
-  {"ParallelBackupEnd,ParallelState", DependencyInfo(1, false, [](CallEvent &Call,
-                                                               CheckerContext &C){
-    return False;
-  })},
-  // 'snap->active_count == 1'
-  {"SnapBuildSnapDecRefcount", DependencyInfo(0, false, [](CallEvent &Call, 
-                                                        CheckerContext &C){
-    return False;
-  })},
-  // 'snapshot->regd_count == 0 && snapshot->active_count == 0'
-  {"UnregisterSnapshotFromOwner", DependencyInfo(0, false, [](CallEvent &Call, 
-                                                        CheckerContext &C){
-    return False;
-  })},
-  // 'snapshot->regd_count == 0 && snapshot->active_count == 0'
-  {"UnregisterSnapshot", DependencyInfo(0, false, [](CallEvent &Call, 
-                                                        CheckerContext &C){
-    return False;
-  })},
 };
 
 // Map for arbitrary functions: maps the function name to the index being 
 // (potentially) freed
 llvm::StringMap<unsigned int> ArbitraryMap{
-  // C function
-  {{"realloc"}, {0}},
-  {{"calloc"}, {0}},
-  // PostgreSQL-specific functions
-  {{"add_partial_path"}, {1}},
-  {{"add_path"}, {1}},
-  {{"bms_add_member"}, {0}},
-  {{"bms_add_members"}, {0}},
-  {{"bms_add_range"}, {0}},
-  {{"bms_del_member"}, {0}},
-  {{"bms_del_members"}, {0}},
-  {{"bms_join"}, {0}},
-  {{"bms_join"}, {1}},
-  {{"bms_replace_members"}, {0}},
-  {{"CheckAttributeType"}, {3}},
-  {{"core_yyrealloc"}, {0}},
-  {{"ecpg_check_PQresult"}, {0}},
-  {{"ecpg_realloc"}, {0}},
-  {{"findsubquery"}, {0}},
-  {{"FreeDir"}, {0}},
-  {{"gistjoinvector"}, {0}},
-  {{"index_close"}, {0}},
-  {{"InsertPgAttributeTuples"}, {4}},
-  {{"_int_unique"}, {0}},
-  {{"resize_intArrayType"}, {0}},
-  {{"jsonpath_yyrealloc"}, {0}},
-  {{"list_delete"}, {0}},
-  {{"list_delete_cell"}, {0}},
-  {{"list_delete_first"}, {0}},
-  {{"list_delete_first_n"}, {0}},
-  {{"list_delete_int"}, {0}},
-  {{"list_delete_last"}, {0}},
-  {{"list_delete_nth_cell"}, {0}},
-  {{"list_delete_oid"}, {0}},
-  {{"list_delete_ptr"}, {0}},
-  {{"ParallelSlotsAdoptConn"}, {1}},
-  {{"pa_xact_finish"}, {0}},
-  {{"pg_realloc"}, {0}},
-  {{"relation_close"}, {0}},
-  {{"RelationClose"}, {0}},
-  {{"relation_is_updatable"}, {1}},
-  {{"relation_is_updatable"}, {3}},
-  {{"ReleaseCatCacheList"}, {0}},
-  {{"ReorderBufferQueueChange"}, {3}},
-  {{"repalloc"}, {0}},
-  {{"repalloc0"}, {0}},
-  {{"rewrite_heap_tuple"}, {2}},
-  {{"sequence_close"}, {0}},
-  {{"SPI_repalloc"}, {0}},
-  {{"table_close"}, {0}},
-  {{"TableCommandResultHandler"}, {0}},
-  {{"yyrealloc"}, {0}},
 };
 
 // Set containing functions where the return value
 // should be reassigned. 
 llvm::StringSet<> ReassigningSet{
-  {"bms_add_member"},
-  {"bms_add_members"},
-  {"bms_add_range"},
-  {"bms_del_member"},
-  {"bms_del_members"},
-  {"bms_int_members"},
-  {"bms_join"},
-  {"bms_replace_members"},
-  {"brin_copy_tuple"},
-  {"findsubquery"},
-  {"list_delete_cell"},
-  {"list_delete_first"},
-  {"list_delete_first_n"},
-  {"list_delete_int"},
-  {"list_delete_last"},
-  {"list_delete"},
-  {"list_delete_nth_cell"},
-  {"list_delete_oid"},
-  {"list_delete_ptr"},
 };
 
 // Set containing functions where the return value
 // signifies whether the parameter has been freed.
 llvm::StringSet<> BooleanSet{
-  {"ecpg_check_PQresult"},
 };
 
 // Set of functions to be ignored for double-free
@@ -801,6 +378,25 @@ void PostgresChecker::checkPreCall(const CallEvent &Call, CheckerContext &C) con
     return;
   // if the function has a body, we return. If there is a call to a freeing 
   // function inside we see it anyways
+
+   if (FD->getNameAsString() == "free"){
+    llvm::outs() << "FOUND FREE\n";
+    const LocationContext *LCtx = C.getLocationContext();
+    const LocationContext *ParentCtx = LCtx->getParent();
+
+    if (LCtx){
+      if (const FunctionDecl *LCFunc = dyn_cast<FunctionDecl>(LCtx->getDecl())){
+        llvm::outs() << "Caller: " << LCFunc->getNameAsString() << "\n";
+      }
+    }
+
+    if (ParentCtx) {
+      if (const FunctionDecl *ParentFunc = dyn_cast<FunctionDecl>(ParentCtx->getDecl())) {
+        llvm::outs() << "Parent caller: " << ParentFunc->getNameAsString() << "\n";
+      }
+  }
+  }
+
   if (FD->hasBody()) 
     return;
 
@@ -1029,7 +625,7 @@ void PostgresChecker::checkPreStmt(const ReturnStmt *S, CheckerContext &C) const
 }
 
 // Check whether the memory region the symbolic reference is pointing to has been
-// freed -> look into the RegionStatePG map and handle strict and arbitrary cases
+// freed -> look into the RegionStateusersPG map and handle strict and arbitrary cases
 bool PostgresChecker::checkUseAfterFree(SymbolRef Sym, std::string varName, 
                                         CheckerContext &C, const Stmt * S) const{
   const PGRefState *RS = C.getState()->get<RegionStatePG>(Sym);
@@ -1104,6 +700,8 @@ namespace clang {
 namespace ento {
 // Register the checker within the llvm-project context
 void registerPostgresChecker(CheckerManager &mgr) {
+    
+
   mgr.registerChecker<PostgresChecker>();
 }
 

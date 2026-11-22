@@ -154,3 +154,8 @@ add_clang_library(clangStaticAnalyzerCheckers
   omp_gen
   ClangDriverOptions
   )
+  target_link_libraries(clangStaticAnalyzerCheckers
+  PRIVATE
+  pq
+  # ... other existing libraries
+)
